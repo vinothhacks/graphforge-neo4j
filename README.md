@@ -1,74 +1,52 @@
-# graphforge
+# graphforge-neo4j
 
-**Turn Git repositories and relational databases into a Neo4j knowledge graph — then query it from any MCP client.**
+![A Git subgraph and a schema subgraph connect across optional entity-to-table edges.](docs/assets/banner.png)
 
-> Like Sourcegraph for your schema *and* your history — except the index is a graph you query with Cypher, and it is served to your agent over MCP.
+[![CI on main](https://github.com/vinothhacks/graphforge-neo4j/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vinothhacks/graphforge-neo4j/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![GitHub Release v0.2.0](https://img.shields.io/badge/GitHub%20Release-v0.2.0-5369b1.svg)](https://github.com/vinothhacks/graphforge-neo4j/releases/tag/v0.2.0)
 
-`graphforge` reads two kinds of source and writes them into one graph:
+graphforge-neo4j imports Git structure and history and relational database schemas into Neo4j. The `graphforge` CLI exposes the graph through a dashboard, Cypher, and an optional MCP server.
 
-- **Git** — code structure (modules, packages, files, classes, methods, dependencies) **and** commit history (commits, authors, branches, tags, and which files each commit changed). The two share `:File` nodes, so you can pivot from "who last touched this file" to "what classes it declares" in one query. Structure is parsed for **Java, Python, TypeScript/JavaScript, and Go**.
-- **Databases** — the schema of **MySQL, PostgreSQL, and SQL Server**: databases, schemas, tables, columns, indexes, views, stored procedures (with their SQL body and parameters), and foreign keys.
+## Problem
 
-By default the git and database subgraphs live side by side but stay separate. One command (`graphforge link`) optionally connects them — entities to tables, views/procedures to the tables they reference. A built-in **MCP server** then exposes the whole graph to Claude Desktop or any other MCP-speaking agent.
+Code, commit history, and database metadata are usually queried separately. A question about a table’s foreign keys and the files that map to it can span all three.
 
-> **Scope:** graphforge indexes *structure and schema*, not table *rows*. It complements a live database — it doesn't replace one for questions about actual data.
+## Solution
 
----
+Ingest Git and database schemas into Neo4j. File nodes join code structure to commit history, and optional linking connects code entities to matching schema objects.
 
-## Contents
+## Key features
 
-- [Why a graph](#why-a-graph)
-- [Showcase video](#showcase-video)
-- [Install](#install)
-- [Connect](docs/CONNECT.md)
-- [Quickstart](#quickstart)
-- [Try it with no database](#try-it-with-no-database)
-- [Commands](#commands)
-- [Language coverage](#language-coverage)
-- [The graph model](#the-graph-model)
-- [Recipes](#recipes)
-- [Query it from an MCP client](#query-it-from-an-mcp-client)
-- [Dashboard](#dashboard)
-- [Configuration](#configuration)
-- [Re-ingesting & incremental updates](#re-ingesting--incremental-updates)
-- [Examples](#examples)
-- [Extending](#extending)
-- [Limitations](#limitations)
-- [Contributing](#contributing) · [License](#license)
+- **Git structure and history.** Ingest Java, Python, TypeScript/JavaScript, and Go structure alongside commits, authors, branches, and tags.
+- **Database schema.** Introspect MySQL, PostgreSQL, and SQL Server tables, columns, indexes, views, routines, and foreign keys.
+- **Optional linking.** Attach mapped entities and stored SQL dependencies to the schema graph.
+- **Exploration.** Traverse the graph through Cypher, a browser dashboard, or read-only MCP tools.
 
----
+## Architecture
 
-## Why a graph
+[![Git and SQL catalogs build separate Neo4j subgraphs. Optional MAPS_TO relationships connect entities to tables. Cypher, the dashboard, and MCP read the graph.](docs/assets/architecture.png)](docs/assets/architecture.svg)
 
-Relational schemas and Git histories are both graphs wearing a disguise. Modelling them natively lets you ask questions that are awkward anywhere else:
+The Git subgraph shares `:File` nodes between historical and structural data. Native database introspection supplies tables, columns and relationships. The linker can add cross-subgraph edges when matching entities and tables exist.
 
-- *Which classes map to the `orders` table, who last changed them, and which stored procedures also read it?*
-- *What's the blast radius of widening one column — foreign keys, indexes, views, and procedures that touch it?*
-- *Which files churn the most, and who owns them?*
-- *Which classes implement a given interface across hundreds of modules?*
+[Architecture and Mermaid diagram](docs/architecture.md)
 
-A single Cypher traversal answers each of these. Doing the same with two separate tools means fetching both sides and stitching them together by hand.
+[Graph data model](#the-graph-model) · [Design notes](docs/DESIGN.md)
 
----
+## Workflow
 
-## Showcase video
+[![Start the seeded PostgreSQL shop fixture, initialize Neo4j, ingest code and schema, optionally link matching entities, then run the foreign-key hotspot query.](docs/assets/workflow.png)](docs/assets/workflow.svg)
 
-A three-minute narrated tour of the graphforge dashboard: the knowledge graph itself, its
-labels and relationship types, the read-only Cypher console, and every ingested source.
+1. Start the local playground and run `graphforge init`.
+2. Use `graphforge git` for a checkout and `graphforge db` for the seeded shop database.
+3. Optionally run `graphforge link` when there are matching entities or SQL dependencies.
+4. Explore inbound foreign keys in the dashboard or with the bundled Cypher.
 
-[![graphforge](docs/showcase/linkedin-post.png)](docs/showcase/graphforge-showcase.mp4)
+[Worked example](docs/examples.md)
 
-**[▶ Watch graphforge-showcase.mp4](docs/showcase/graphforge-showcase.mp4)** (14 MB, 2 min 44 s) ·
-[banner](docs/showcase/github-social.png)
+## Installation
 
-The video is generated, not hand-edited. [`scripts/showcase/`](scripts/showcase/README.md)
-records the browser with Playwright, narrates it with edge-tts, and keeps audio and video aligned
-by holding each page on screen for exactly as long as its narration runs.
-`python scripts/showcase/render.py` rebuilds it; the finished files are copied to `docs/showcase/`.
-
----
-
-## Install
+### Published package and candidate checkout
 
 PyPI currently publishes **v0.2.0**. It lacks `graphforge doctor` and
 `graphforge mcp install`. The onboarding steps below use the **unpublished
@@ -94,9 +72,32 @@ Need a graph to write into? Set `NEO4J_PASSWORD` in your local `.env`, then run 
 
 Requires **Python 3.10+** and the `git` CLI. SQL Server additionally needs a system ODBC driver installed.
 
----
+### Configuration
 
-## Quickstart
+Everything is read from the environment (optionally seeded from a local `.env`), and CLI flags override individual values. See [`.env.example`](.env.example) for the full list. Essentials:
+
+```bash
+NEO4J_URI=bolt://127.0.0.1:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=...
+NEO4J_DATABASE=neo4j          # Community Edition supports only "neo4j"
+GF_BATCH_SIZE=500             # statements per write transaction
+GF_INCLUDE_LINES=false        # store per-line :Line nodes (heavy; opt-in)
+```
+
+For repeatable runs, describe your sources in gitignored config files — copy the `config/*.example.json` templates. Database passwords are pulled from environment variables named by each source's `passwordEnv`, never stored in the JSON.
+
+**No secrets in the repo:** `.gitignore` blocks `.env` and `config/*.json`, and CI scans every PR for accidental tokens. Point graphforge at a **read-only** database account.
+
+[MCP client setup](docs/CONNECT.md)
+
+## Usage example
+
+The PostgreSQL shop seed has foreign keys into `orders`, `customers` and `products`. Run the FK-hotspot Cypher after ingest to see which tables draw the most inbound foreign keys.
+
+[Seeded shop example and expected query results](docs/examples.md).
+
+### Quickstart
 
 From the directory containing your `.env`, check the candidate install and
 preview the MCP client entry before registering it:
@@ -125,18 +126,18 @@ graphforge git -c config/repositories.json        # many repos at once
 graphforge git /path/to/repo --since-commit auto  # only what's new since the last run
 
 # ---- Databases ----
-# Point at one database with a connection URL:
-graphforge db --url postgresql://ro:secret@127.0.0.1:5432/analytics
-graphforge db --url mysql://ro:secret@127.0.0.1:3306/shop
+# Set connection URLs in your local environment before running these examples.
+graphforge db --url "$POSTGRES_ANALYTICS_URL"
+graphforge db --url "$MYSQL_SHOP_URL"
 
 # ...or omit the database and it graphs EVERY non-system database on the server:
-graphforge db --url postgresql://ro:secret@127.0.0.1:5432/
+graphforge db --url "$POSTGRES_SERVER_URL"
 
 # ...or use explicit flags:
-graphforge db --engine mssql --host 127.0.0.1 --port 1433 --user ro --password '***' --databases Sales
+graphforge db --engine mssql --host 127.0.0.1 --port 1433 --user ro --password "$MSSQL_PASSWORD" --databases Sales
 
 # ...opt in to lightweight size profiling (COUNT(*) per table):
-graphforge db --url postgresql://ro:secret@127.0.0.1:5432/analytics --sample-rows 100000
+graphforge db --url "$POSTGRES_ANALYTICS_URL" --sample-rows 100000
 
 # ---- Connect the two (optional) ----
 graphforge link                                   # MAPS_TO, BASED_ON, USES_TABLE, CROSS_DB_REFERENCE
@@ -151,9 +152,7 @@ graphforge search booking --kind all              # case-insensitive code / sche
 graphforge mcp                                    # stdio MCP server
 ```
 
----
-
-## Try it with no database
+### Try it with no database
 
 Every ingest command has two offline modes, so you can see exactly what would be written before touching Neo4j:
 
@@ -164,9 +163,33 @@ graphforge git /path/to/repo --dry-run            # just count the operations
 
 `--emit` runs the full pipeline (clone → scan → history → generate) and serializes the result as literal Cypher you can review or replay in the Neo4j Browser / cypher-shell. Neither mode needs a running database or the Neo4j driver.
 
----
+## Results
 
-## Commands
+The PostgreSQL seed has five tables and inbound foreign keys on `orders`, `customers`, and `products`. The FK-hotspot query ranks `orders` first in that seed. These are fixture-specific counts. [Seed schema](examples/seed/01-shop-schema.sql) · [FK-hotspot query](examples/queries/fk-hotspots.cypher)
+
+[![Dashboard showing an ingested graph and relationships for the selected node](docs/img/dashboard.png)](docs/img/dashboard.png)
+
+[Empty dashboard](docs/img/dashboard-empty.png) · [Showcase video](docs/showcase/graphforge-showcase.mp4) · [Dashboard verification](docs/DASHBOARD_E2E.md)
+
+## Limitations
+
+Graph ingestion indexes structure and schema. Optional sampling adds approximate counts and cardinalities. Run queries against the live database when you need row data. PyPI and GitHub Release are at `0.2.0`. The `0.3.0` candidate must be installed from source for its newer onboarding commands.
+
+- All four language parsers are regex/line-based (fast, dependency-free, no AST). They capture declarations, imports, and annotations well; they are not compilers. Method-signature and generic-type resolution is best-effort.
+- The SQL-text link passes match table names as whole tokens, not substrings — but they are still heuristic: a table name that also reads as an English word inside a comment will match. `--min-table-name-len` (default 4) filters the worst of it; `MAPS_TO` is exact.
+- `find_dead_code` proves *absence of evidence*, never absence of use. Reflection, dependency injection, config-driven wiring, framework entry points and cross-repo callers are all invisible to it.
+- `--sample-rows` issues one `COUNT(*)` per table (and `COUNT(DISTINCT …)` per column on small tables). It is opt-in for a reason — do not point it at a hot production replica without thinking.
+- The graph indexes **schema and structure, not row data** — use your database for questions about actual records.
+- The graph is a point-in-time snapshot; freshness depends on how often you re-ingest (see `--since-commit`).
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Worked shop example](docs/examples.md)
+- [Client setup](docs/CONNECT.md)
+- [MIT license](LICENSE)
+
+### Commands
 
 | Command | What it does |
 |---------|--------------|
@@ -213,9 +236,7 @@ Flags shared by the ingest commands (`init`, `git`, `db`, `vds`, `link`): `--emi
 | `--maps-to` / `--based-on` / `--uses-table` / `--cross-db` | Run one pass instead of all four. |
 | `--min-table-name-len N` | Ignore table names shorter than N characters in the SQL-text passes (default `4`) — `log`, `seq` and friends are aliases far too often to count as evidence. |
 
----
-
-## Language coverage
+### Language coverage
 
 Code structure (`:Class`, `:Method`, `IMPORTS` / `EXTENDS` / `IMPLEMENTS`) is extracted by four parsers, all regex/line-based so a file that does not compile still yields partial structure instead of aborting the scan:
 
@@ -228,11 +249,9 @@ Code structure (`:Class`, `:Method`, `IMPORTS` / `EXTENDS` / `IMPLEMENTS`) is ex
 
 Every parser returns the same dict shape, so `git.ingest` maps all four through one code path; `:Class.language` and `:Method.language` record which one produced a node. Beyond these four, the scanner still records `:File` nodes with a detected type for **41 extensions / 32 logical types** (Kotlin, Scala, Ruby, PHP, Rust, C/C++, C#, SQL, YAML, …) — files, hashes, line counts and history, just no class-level structure.
 
----
+### The graph model
 
-## The graph model
-
-### Git subgraph
+#### Git subgraph
 
 ```mermaid
 graph LR
@@ -258,7 +277,7 @@ graph LR
 
 `:Commit -[:CHANGED]-> :File` and `:Package -[:CONTAINS_FILE]-> :File` share the same `:File` nodes — the spine linking history to structure. Java classes annotated `@Entity` / `@ManagedBean` / `@Stateless` also get a semantic label (e.g. `:Class:Entity`) and an entity records its `mappedTable`. Free functions that belong to no class (Go funcs, module-level Python `def`s) hang off the file via `CONTAINS_METHOD` instead of `HAS_METHOD`.
 
-### Database subgraph
+#### Database subgraph
 
 ```mermaid
 graph LR
@@ -274,7 +293,7 @@ graph LR
 
 With `--sample-rows N`, tables additionally carry `approxRows` and columns of small-enough tables carry `approxCardinality` — enough to tell a lookup table from a fact table without reading any rows into the graph.
 
-### Optional code ↔ database links (`graphforge link`)
+#### Optional code ↔ database links (`graphforge link`)
 
 ```mermaid
 graph LR
@@ -288,9 +307,7 @@ graph LR
 
 Every node is `MERGE`-keyed on a deterministic `id`, so **re-running an import updates nodes in place instead of duplicating them** — and it works on Neo4j Community Edition.
 
----
-
-## Recipes
+### Recipes
 
 Copy-paste straight into the Neo4j Browser, `cypher-shell`, the built-in [dashboard](#dashboard) console, or the MCP `read_cypher` tool. Each one is also a standalone file under [`examples/queries/`](examples/queries/).
 
@@ -362,9 +379,7 @@ RETURN t.database AS database, t.name AS table, c.dataType AS dataType,
 
 > The last two recipes are also available as MCP tools that add caveats and summaries for you: `find_dead_code` and `explain_impact`.
 
----
-
-## Query it from an MCP client
+### Query it from an MCP client
 
 Step-by-step wiring for Neo4j Browser, SQL Server, Cursor, and search is in
 **[docs/CONNECT.md](docs/CONNECT.md)**. The short version:
@@ -394,9 +409,7 @@ Merge [`examples/claude_desktop_config.json`](examples/claude_desktop_config.jso
 
 **Caching.** `get_schema` is memoised process-wide per connection for 60 seconds, so an agent that reaches for the schema on every turn does not re-count the whole graph each time.
 
----
-
-## Dashboard
+### Dashboard
 
 The dashboard is **unauthenticated and for local use only**.
 `graphforge ui` binds to `127.0.0.1` by default. Keep it on loopback and
@@ -422,7 +435,7 @@ Behind it are seven read-only JSON endpoints: `GET /api/status`, `/api/schema`, 
 
 **How "Add data" is gated.** Ingest endpoints require a loopback bind. Requests that start an ingest must carry a per-run token served in the page. Loopback requests also validate the `Host` and `Origin` headers. The dashboard exposes graph data to anyone who can reach it.
 
-### Screenshots
+#### Screenshots
 
 <img src="docs/img/dashboard.png" alt="graphforge dashboard: the graph canvas with a node selected, its neighbours grouped by relationship type in the detail panel, and node counts per label" width="900">
 
@@ -430,28 +443,7 @@ The first thing you see with an empty graph:
 
 <img src="docs/img/dashboard-empty.png" alt="graphforge dashboard first run: an empty-graph panel explaining what graphforge does, with buttons to add a repository or a database" width="900">
 
----
-
-## Configuration
-
-Everything is read from the environment (optionally seeded from a local `.env`), and CLI flags override individual values. See [`.env.example`](.env.example) for the full list. Essentials:
-
-```bash
-NEO4J_URI=bolt://127.0.0.1:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=...
-NEO4J_DATABASE=neo4j          # Community Edition supports only "neo4j"
-GF_BATCH_SIZE=500             # statements per write transaction
-GF_INCLUDE_LINES=false        # store per-line :Line nodes (heavy; opt-in)
-```
-
-For repeatable runs, describe your sources in gitignored config files — copy the `config/*.example.json` templates. Database passwords are pulled from environment variables named by each source's `passwordEnv`, never stored in the JSON.
-
-**No secrets in the repo:** `.gitignore` blocks `.env` and `config/*.json`, and CI scans every PR for accidental tokens. Point graphforge at a **read-only** database account.
-
----
-
-## Re-ingesting & incremental updates
+### Re-ingesting & incremental updates
 
 Re-running an ingest is safe and idempotent — `MERGE` updates existing nodes rather than duplicating them. To also remove things that disappeared upstream, add `--replace`, which deletes a repository's or database's existing subgraph before re-ingesting it:
 
@@ -477,9 +469,7 @@ export GITLAB_SERVER=... GITLAB_GROUP_ID=... GITLAB_TOKEN=...
 graphforge git --since 20        # repos active in the last 20 days
 ```
 
----
-
-## Examples
+### Examples
 
 Everything under [`examples/`](examples/) is runnable:
 
@@ -493,9 +483,7 @@ Everything under [`examples/`](examples/) is runnable:
 
 See [`examples/README.md`](examples/README.md) for the full walkthrough. The root [`docker-compose.yml`](docker-compose.yml) is the minimal "just give me a Neo4j" stack; [`docker-compose.ci.yml`](docker-compose.ci.yml) is the throwaway stack CI drives through [`scripts/integration_test.sh`](scripts/integration_test.sh).
 
----
-
-## Extending
+### Extending
 
 **A new database engine** — subclass `graphforge.db.base.SchemaExtractor`, implement the dialect-specific `connect()` and `indexes_sql()` (tables/columns/views/procedures/foreign keys come free from ANSI `INFORMATION_SCHEMA`), and register it in `graphforge.db.get_extractor`.
 
@@ -503,20 +491,7 @@ See [`examples/README.md`](examples/README.md) for the full walkthrough. The roo
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/DESIGN.md`](docs/DESIGN.md).
 
----
-
-## Limitations
-
-- All four language parsers are regex/line-based (fast, dependency-free, no AST). They capture declarations, imports, and annotations well; they are not compilers. Method-signature and generic-type resolution is best-effort.
-- The SQL-text link passes match table names as whole tokens, not substrings — but they are still heuristic: a table name that also reads as an English word inside a comment will match. `--min-table-name-len` (default 4) filters the worst of it; `MAPS_TO` is exact.
-- `find_dead_code` proves *absence of evidence*, never absence of use. Reflection, dependency injection, config-driven wiring, framework entry points and cross-repo callers are all invisible to it.
-- `--sample-rows` issues one `COUNT(*)` per table (and `COUNT(DISTINCT …)` per column on small tables). It is opt-in for a reason — do not point it at a hot production replica without thinking.
-- The graph indexes **schema and structure, not row data** — use your database for questions about actual records.
-- The graph is a point-in-time snapshot; freshness depends on how often you re-ingest (see `--since-commit`).
-
----
-
-## Contributing
+### Contributing
 
 Issues and PRs welcome. Run the test suite and linter before submitting:
 
@@ -527,7 +502,3 @@ ruff check src tests
 ```
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full guidelines (including the no-secrets rule) and a **[good first issues](CONTRIBUTING.md#good-first-issues)** list. Design notes and the decision log live in [`docs/DESIGN.md`](docs/DESIGN.md); notable changes are recorded in [`CHANGELOG.md`](CHANGELOG.md).
-
-## License
-
-MIT — see [`LICENSE`](LICENSE).

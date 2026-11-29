@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">graphforge-neo4j logo</title>
+  <desc id="desc">Git · Optional links · Schema</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#101426"/><stop offset="1" stop-color="#221d3d"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#6550a3" stop-opacity=".68"/><stop offset="1" stop-color="#6550a3" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.45" fill="#a8aafa" opacity=".25"/>
+    </pattern>
+    <clipPath id="frame"><rect width="512" height="512" rx="115"/></clipPath>
+    <marker id="lav" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0l10 5-10 5z" fill="#b1b7ff"/></marker><marker id="mint" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0l10 5-10 5z" fill="#8deac4"/></marker><marker id="coral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0l10 5-10 5z" fill="#ffb38a"/></marker>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="0" y="0" width="512" height="512" rx="115" fill="url(#base)" stroke="#44496d" stroke-width="2"/>
+    <ellipse cx="394.2" cy="245.8" rx="235.5" ry="384.0" fill="url(#glow)"/>
+    <rect x="13" y="13" width="486" height="486" rx="113" fill="url(#dots)" stroke="#555c8a" stroke-width="3"/>
+    <g transform="translate(12 104) scale(1.22)">
+    <path d="M45 122l48-59 60 59-60 67zM93 63v126" fill="none" stroke="#b1b7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M247 122l60-59 48 59-48 67zM307 63v126" fill="none" stroke="#8deac4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M154 122h93" fill="none" stroke="#ffb38a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 10"/>
+    <circle cx="45" cy="122" r="15" fill="#1b2038" stroke="#b1b7ff" stroke-width="5"/>
+    <circle cx="93" cy="63" r="15" fill="#1b2038" stroke="#b1b7ff" stroke-width="5"/>
+    <circle cx="93" cy="189" r="15" fill="#1b2038" stroke="#b1b7ff" stroke-width="5"/>
+    <circle cx="153" cy="122" r="15" fill="#1b2038" stroke="#ffb38a" stroke-width="5"/>
+    <circle cx="247" cy="122" r="15" fill="#1b2038" stroke="#ffb38a" stroke-width="5"/>
+    <circle cx="307" cy="63" r="15" fill="#1b2038" stroke="#8deac4" stroke-width="5"/>
+    <circle cx="307" cy="189" r="15" fill="#1b2038" stroke="#8deac4" stroke-width="5"/>
+    <circle cx="355" cy="122" r="15" fill="#1b2038" stroke="#8deac4" stroke-width="5"/>
+    </g>
+  </g>
+</svg>
